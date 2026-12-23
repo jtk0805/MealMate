@@ -545,6 +545,7 @@ function App() {
   const [selectedApiFood, setSelectedApiFood] = useState<ApiFood | null>(null);
   const [isSearching, setIsSearching] = useState(false);
   const [searchError, setSearchError] = useState('');
+  const [isPreSearching, setIsPreSearching] = useState(false);
 
   const [calendarMonth, setCalendarMonth] = useState(() => {
     const [year, month] = today.split('-').map(Number);
@@ -564,6 +565,8 @@ function App() {
     let cancelled = false;
 
     const timer = window.setTimeout(async () => {
+      setIsPreSearching(true);
+
       try {
         const items = await fetchFoodResults(query);
 
@@ -580,12 +583,15 @@ function App() {
         if (!cancelled) {
           console.error('미리 검색 오류:', error);
         }
+      } finally {
+        if (!cancelled) setIsPreSearching(false);
       }
-    }, 400);
+    }, 250);
 
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
+      setIsPreSearching(false);
     };
   }, [food, selectedApiFood]);
 
@@ -1225,7 +1231,7 @@ function App() {
             onClick={() => searchFoodApi(food)}
             disabled={!food.trim()}
           >
-            {isSearching ? '검색 중...' : '🔎 식약처 음식 검색'}
+            {isSearching || isPreSearching ? '검색 중...' : '🔎 식약처 음식 검색'}
           </button>
 
           {searchError && <p className="calorie-unknown">{searchError}</p>}
