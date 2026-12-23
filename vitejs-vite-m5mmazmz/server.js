@@ -17,12 +17,17 @@ app.use(express.json());
 const API_URL =
   'https://apis.data.go.kr/1471000/FoodNtrCpntDbInfo03/getFoodNtrCpntDbInq03';
 
-// 캐싱 설정
-const CACHE_TIME = 5 * 60 * 1000;
-const MAX_CACHE_SIZE = 100;
+// 캐시 설정
+const CACHE_TIME = 30 * 60 * 1000; // 30분
+const MAX_CACHE_SIZE = 200;
 
 const searchCache = new Map();
 const pendingRequests = new Map();
+
+// 검색어 정리
+function normalizeQuery(name) {
+  return name.trim().replace(/\s+/g, ' ').toLowerCase();
+}
 
 // 음식 목록 추출
 function getItems(data) {
@@ -39,11 +44,11 @@ async function searchAPI(params) {
   const url = `${API_URL}?${params.toString()}`;
 
   const response = await fetch(url, {
-    signal: AbortSignal.timeout(20000),
+    signal: AbortSignal.timeout(15000),
   });
 
   if (!response.ok) {
-    throw new Error(`HTTP 오류 ${response.status}`);
+    throw new Error(`API HTTP 오류: ${response.status}`);
   }
 
   const text = await response.text();
@@ -53,28 +58,32 @@ async function searchAPI(params) {
   try {
     data = JSON.parse(text);
   } catch {
-    throw new Error(
-      'API 응답이 JSON 형식이 아닙니다: ' + text.slice(0, 300)
-    );
+    throw new Error('API 응답을 JSON으로 변환하지 못했습니다.');
   }
 
   if (data?.header?.resultCode !== '00') {
     throw new Error(
-      `API 오류 ${data?.header?.resultCode}: ${data?.header?.resultMsg}`
+      `식약처 API 오류: ${data?.header?.resultMsg || '알 수 없는 오류'}`
     );
   }
 
-  return getItems(data);
+  return {
+    totalCount: Number(data?.body?.totalCount ?? 0),
+    items: getItems(data),
+  };
 }
 
-// 검색 결과 저장
+// 캐시 저장
 function saveCache(key, data) {
-  if (searchCache.size >= MAX_CACHE_SIZE) {
+  // 기존 항목 삭제 후 다시 추가해 최근 사용 순서 유지
+  searchCache.delete(key);
+
+  while (searchCache.size >= MAX_CACHE_SIZE) {
     const oldestKey = searchCache.keys().next().value;
 
-    if (oldestKey) {
-      searchCache.delete(oldestKey);
-    }
+    if (oldestKey === undefined) break;
+
+    searchCache.delete(oldestKey);
   }
 
   searchCache.set(key, {
@@ -83,7 +92,7 @@ function saveCache(key, data) {
   });
 }
 
-// 음식 검색 API
+// 음식 검색
 app.get('/api/foods', async (req, res) => {
   try {
     const name = String(req.query.name || '').trim();
@@ -99,13 +108,12 @@ app.get('/api/foods', async (req, res) => {
       throw new Error('FOOD_API_KEY 환경변수를 확인해 주세요.');
     }
 
-    const cacheKey = name.replace(/\s+/g, ' ').toLowerCase();
+    const cacheKey = normalizeQuery(name);
 
     // 캐시 확인
     const cached = searchCache.get(cacheKey);
 
     if (cached && cached.expiresAt > Date.now()) {
-      // 최근 사용한 캐시를 뒤로 이동
       searchCache.delete(cacheKey);
       searchCache.set(cacheKey, cached);
 
@@ -132,13 +140,14 @@ app.get('/api/foods', async (req, res) => {
       });
 
       request = searchAPI(params)
-        .then((items) => {
+        .then(({ totalCount, items }) => {
           const result = {
             success: true,
-            totalCount: items.length,
+            totalCount,
             items,
           };
 
+          // 검색 결과가 없어도 캐시
           saveCache(cacheKey, result);
 
           return result;
@@ -164,7 +173,7 @@ app.get('/api/foods', async (req, res) => {
     if (!res.headersSent) {
       res.status(500).json({
         success: false,
-        message: error.message,
+        message: error.message || '음식 검색에 실패했습니다.',
       });
     }
   }
@@ -190,3 +199,4 @@ const PORT = process.env.PORT || 3001;
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`MealMate 서버 실행 중: ${PORT}`);
 });
+
