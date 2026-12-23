@@ -1,4 +1,3 @@
-
 import { useEffect, useRef, useState } from 'react';
 import './App.css';
 
@@ -56,69 +55,43 @@ type DayStats = {
   nutrition: Required<Nutrition>;
 };
 
-type FoodGroup =
-  | '곡류'
-  | '단백질'
-  | '채소'
-  | '과일'
-  | '유제품';
+type FoodGroup = '곡류' | '단백질' | '채소' | '과일' | '유제품';
 
 const mealTypes: MealType[] = ['아침', '점심', '저녁', '간식'];
 const filters: MealFilter[] = ['전체', ...mealTypes];
 const weekDays = ['일', '월', '화', '수', '목', '금', '토'];
 
 const foodDatabase: Record<string, number> = {
-  김밥: 450,
-  참치김밥: 500,
-  라면: 500,
-  비빔밥: 550,
-  제육볶음: 600,
-  불고기: 550,
-  된장찌개: 200,
-  김치찌개: 250,
-  볶음밥: 550,
-  돈가스: 700,
-  떡볶이: 400,
-  삼각김밥: 200,
-  샌드위치: 350,
-  햄버거: 550,
-  피자: 280,
-  치킨: 300,
-  밥: 300,
-  계란: 80,
-  바나나: 100,
-  사과: 95,
-  요거트: 120,
-  우유: 130,
+  김밥: 450, 참치김밥: 500, 라면: 500, 비빔밥: 550,
+  제육볶음: 600, 불고기: 550, 된장찌개: 200, 김치찌개: 250,
+  볶음밥: 550, 돈가스: 700, 떡볶이: 400, 삼각김밥: 200,
+  샌드위치: 350, 햄버거: 550, 피자: 280, 치킨: 300,
+  밥: 300, 계란: 80, 바나나: 100, 사과: 95, 요거트: 120, 우유: 130,
 };
 
 const foodGroupKeywords: Record<FoodGroup, string[]> = {
   곡류: [
-    '밥', '쌀', '빵', '면', '국수', '라면', '떡',
-    '김밥', '비빔밥', '볶음밥', '샌드위치', '피자',
-    '파스타', '시리얼', '죽', '오트밀'
+    '밥', '쌀', '빵', '면', '국수', '라면', '떡', '김밥',
+    '비빔밥', '볶음밥', '샌드위치', '피자', '파스타', '시리얼',
+    '죽', '오트밀',
   ],
   단백질: [
-    '고기', '소고기', '돼지고기', '닭', '생선',
-    '참치', '계란', '달걀', '두부', '콩',
-    '치킨', '돈가스', '불고기', '제육', '햄',
-    '새우', '오징어', '연어', '고등어'
+    '고기', '소고기', '돼지고기', '닭', '생선', '참치',
+    '계란', '달걀', '두부', '콩', '치킨', '돈가스',
+    '불고기', '제육', '햄', '새우', '오징어', '연어',
+    '고등어',
   ],
   채소: [
-    '채소', '나물', '김치', '시금치', '상추',
-    '샐러드', '브로콜리', '당근', '양파',
-    '버섯', '오이', '배추', '파', '양배추',
-    '콩나물', '무', '호박', '가지'
+    '채소', '나물', '김치', '시금치', '상추', '샐러드',
+    '브로콜리', '당근', '양파', '버섯', '오이', '배추',
+    '파', '양배추', '콩나물', '무', '호박', '가지',
   ],
   과일: [
-    '사과', '바나나', '딸기', '포도', '귤',
-    '오렌지', '수박', '복숭아', '과일', '배',
-    '키위', '망고', '블루베리', '토마토'
+    '사과', '바나나', '딸기', '포도', '귤', '오렌지',
+    '수박', '복숭아', '과일', '배', '키위', '망고',
+    '블루베리', '토마토',
   ],
-  유제품: [
-    '우유', '요거트', '요구르트', '치즈',
-    '유제품', '아이스크림'
-  ],
+  유제품: ['우유', '요거트', '요구르트', '치즈', '유제품', '아이스크림'],
 };
 
 const foodGroupSuggestions: Record<FoodGroup, string> = {
@@ -129,7 +102,6 @@ const foodGroupSuggestions: Record<FoodGroup, string> = {
   유제품: '우유나 요거트 등을 선택해 볼 수 있어요.',
 };
 
-// 음식 검색 캐시
 const FOOD_SEARCH_CACHE_TIME = 30 * 60 * 1000;
 const MAX_FOOD_CACHE_SIZE = 200;
 
@@ -146,33 +118,24 @@ function analyzeFoodGroups(meals: Meal[]): FoodGroup[] {
   meals.forEach((meal) => {
     const name = meal.food.replace(/\s+/g, '').toLowerCase();
 
-    (
-      Object.entries(foodGroupKeywords) as [
-        FoodGroup,
-        string[]
-      ][]
-    ).forEach(([group, keywords]) => {
-      if (
-        keywords.some((keyword) =>
-          name.includes(keyword.replace(/\s+/g, '').toLowerCase())
-        )
-      ) {
-        found.add(group);
+    (Object.entries(foodGroupKeywords) as [FoodGroup, string[]][]).forEach(
+      ([group, keywords]) => {
+        if (
+          keywords.some((keyword) =>
+            name.includes(keyword.replace(/\s+/g, '').toLowerCase())
+          )
+        ) {
+          found.add(group);
+        }
       }
-    });
+    );
   });
 
   return Array.from(found);
 }
 
 function getCoachFeedback(groups: FoodGroup[], meals: Meal[]) {
-  const allGroups: FoodGroup[] = [
-    '곡류',
-    '단백질',
-    '채소',
-    '과일',
-    '유제품',
-  ];
+  const allGroups: FoodGroup[] = ['곡류', '단백질', '채소', '과일', '유제품'];
 
   if (meals.length === 0) {
     return {
@@ -183,16 +146,13 @@ function getCoachFeedback(groups: FoodGroup[], meals: Meal[]) {
     };
   }
 
-  const missing = allGroups.filter(
-    (group) => !groups.includes(group)
-  );
+  const missing = allGroups.filter((group) => !groups.includes(group));
 
   if (missing.length === 0) {
     return {
       title: '다양한 식품군이 기록되어 있어요!',
       message: '오늘 기록에서 5가지 식품군이 모두 확인됩니다.',
-      suggestion:
-        '다양한 음식을 즐기고 균형 잡힌 식사 습관을 이어가 보세요.',
+      suggestion: '다양한 음식을 즐기고 균형 잡힌 식사 습관을 이어가 보세요.',
       missing: [],
     };
   }
@@ -281,9 +241,7 @@ function getWeeklyStats(selectedDate: string): DayStats[] {
 
 function readNumber(value?: string | number): number | undefined {
   if (value === undefined || value === null || value === '') return undefined;
-
   const number = Number(value);
-
   return Number.isFinite(number) ? number : undefined;
 }
 
@@ -352,7 +310,6 @@ function sortApiFoods(items: ApiFood[], query: string): ApiFood[] {
   return [...items].sort((a, b) => {
     const aExact = normalizeFoodName(a.FOOD_NM_KR) === normalizedQuery;
     const bExact = normalizeFoodName(b.FOOD_NM_KR) === normalizedQuery;
-
     return Number(bExact) - Number(aExact);
   });
 }
@@ -369,44 +326,31 @@ function extractApiItems(result: any): ApiFood[] {
     [];
 
   if (!Array.isArray(items)) {
-    if (items && typeof items === 'object') {
-      return [items as ApiFood];
-    }
-
+    if (items && typeof items === 'object') return [items as ApiFood];
     return [];
   }
 
   return items;
 }
 
-// 캐시를 이용한 음식 검색
 async function fetchFoodResults(name: string): Promise<ApiFood[]> {
   const query = name.trim();
   const cacheKey = query.replace(/\s+/g, ' ').toLowerCase();
 
   if (!cacheKey) return [];
 
-  // 캐시 확인
   const cached = foodSearchCache.get(cacheKey);
 
   if (cached && cached.expiresAt > Date.now()) {
-    // 최근 사용한 항목으로 이동
     foodSearchCache.delete(cacheKey);
     foodSearchCache.set(cacheKey, cached);
-
     return cached.items;
   }
 
-  if (cached) {
-    foodSearchCache.delete(cacheKey);
-  }
+  if (cached) foodSearchCache.delete(cacheKey);
 
-  // 이미 진행 중인 동일 검색 요청 확인
   const pending = foodSearchPending.get(cacheKey);
-
-  if (pending) {
-    return pending;
-  }
+  if (pending) return pending;
 
   const request = (async () => {
     const response = await fetch(
@@ -416,13 +360,10 @@ async function fetchFoodResults(name: string): Promise<ApiFood[]> {
     const result = await response.json();
 
     if (!response.ok || result?.success === false) {
-      throw new Error(
-        result?.message || '검색 요청에 실패했습니다.'
-      );
+      throw new Error(result?.message || '검색 요청에 실패했습니다.');
     }
 
     const items = extractApiItems(result);
-
     const validItems = items.filter(
       (item: ApiFood) =>
         item.FOOD_NM_KR && readNumber(item.AMT_NUM1) !== undefined
@@ -430,16 +371,12 @@ async function fetchFoodResults(name: string): Promise<ApiFood[]> {
 
     const sortedItems = sortApiFoods(validItems, query);
 
-    // 캐시 크기 관리
     while (foodSearchCache.size >= MAX_FOOD_CACHE_SIZE) {
       const oldestKey = foodSearchCache.keys().next().value;
-
       if (oldestKey === undefined) break;
-
       foodSearchCache.delete(oldestKey);
     }
 
-    // 결과 저장
     foodSearchCache.set(cacheKey, {
       items: sortedItems,
       expiresAt: Date.now() + FOOD_SEARCH_CACHE_TIME,
@@ -460,13 +397,19 @@ async function fetchFoodResults(name: string): Promise<ApiFood[]> {
 function App() {
   const today = getToday();
 
+  // 앱 실행 시 Render 서버를 미리 깨워 첫 검색의 대기시간을 줄입니다.
+  useEffect(() => {
+    fetch('/api/health').catch((error) => {
+      console.warn('서버 연결 확인:', error);
+    });
+  }, []);
+
   const [selectedDate, setSelectedDate] = useState(today);
   const [initialData] = useState(() => loadSavedData(today));
   const [loadedDate, setLoadedDate] = useState(today);
 
   const [meals, setMeals] = useState<Meal[]>(initialData.meals);
   const [food, setFood] = useState('');
-
   const foodNameRef = useRef('');
 
   const updateFoodName = (value: string) => {
@@ -518,11 +461,11 @@ function App() {
     return new Date(year, month - 1, 1);
   });
 
-  // 입력하는 동안 미리 검색
+  // 입력 중 미리 검색: 200ms 대기 후 실행하며 두 글자 이상일 때만 요청합니다.
   useEffect(() => {
     const query = food.trim();
 
-    if (!query || selectedApiFood) {
+    if (query.length < 2 || selectedApiFood) {
       setApiFoods([]);
       return;
     }
@@ -533,21 +476,14 @@ function App() {
       try {
         const items = await fetchFoodResults(query);
 
-        if (
-          !cancelled &&
-          foodNameRef.current.trim() === query
-        ) {
+        if (!cancelled && foodNameRef.current.trim() === query) {
           setApiFoods(items);
-          setSearchError(
-            items.length === 0 ? '검색된 음식이 없습니다.' : ''
-          );
+          setSearchError(items.length === 0 ? '검색된 음식이 없습니다.' : '');
         }
       } catch (error) {
-        if (!cancelled) {
-          console.error('미리 검색 오류:', error);
-        }
+        if (!cancelled) console.error('미리 검색 오류:', error);
       }
-    }, 400);
+    }, 200);
 
     return () => {
       cancelled = true;
@@ -567,7 +503,6 @@ function App() {
 
   const amountNumber = Number(amount);
   const validAmount = Number.isFinite(amountNumber) && amountNumber > 0;
-
   const amountRatio =
     reference && validAmount ? amountNumber / reference.amount : 0;
 
@@ -603,14 +538,11 @@ function App() {
           manualCalories.trim() === '' ? undefined : Number(manualCalories),
         protein:
           manualProtein.trim() === '' ? undefined : Number(manualProtein),
-        carbs:
-          manualCarbs.trim() === '' ? undefined : Number(manualCarbs),
-        fat:
-          manualFat.trim() === '' ? undefined : Number(manualFat),
+        carbs: manualCarbs.trim() === '' ? undefined : Number(manualCarbs),
+        fat: manualFat.trim() === '' ? undefined : Number(manualFat),
       }
     : undefined;
 
-  // 검색 버튼을 누르면 미리 받아 둔 결과를 우선 사용
   const searchFoodApi = async (name: string) => {
     const query = name.trim();
 
@@ -630,14 +562,10 @@ function App() {
       if (foodNameRef.current.trim() !== query) return;
 
       setApiFoods(items);
-
-      if (items.length === 0) {
-        setSearchError('검색된 음식이 없습니다.');
-      }
+      if (items.length === 0) setSearchError('검색된 음식이 없습니다.');
     } catch (error) {
       console.error(error);
       setApiFoods([]);
-
       setSearchError(
         error instanceof Error
           ? error.message
@@ -650,10 +578,7 @@ function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(
-        'mealmate-custom-foods',
-        JSON.stringify(customFoods)
-      );
+      localStorage.setItem('mealmate-custom-foods', JSON.stringify(customFoods));
     } catch (error) {
       console.error('직접 등록한 음식 정보를 저장하지 못했습니다.', error);
     }
@@ -664,7 +589,6 @@ function App() {
     updateFoodName(item.FOOD_NM_KR ?? '');
 
     const parsed = parseServingSize(item.SERVING_SIZE);
-
     setAmount(parsed ? String(parsed.amount) : '100');
     setManualCalories('');
     setManualProtein('');
@@ -678,7 +602,6 @@ function App() {
     if (selectedDate === loadedDate) return;
 
     const data = loadSavedData(selectedDate);
-
     setMeals(data.meals);
     setWater(String(data.waterLiters));
     setLegacyWaterCups(data.legacyWaterCups);
@@ -783,7 +706,6 @@ function App() {
 
   const deleteMeal = (id: number) => {
     setMeals((prev) => prev.filter((meal) => meal.id !== id));
-
     if (editingId === id) cancelEdit();
   };
 
@@ -797,7 +719,6 @@ function App() {
     setEditSearchError('');
   };
 
-  // 수정 화면에서도 같은 캐시 사용
   const searchEditFoodApi = async () => {
     const query = editFood.trim();
 
@@ -813,16 +734,11 @@ function App() {
 
     try {
       const items = await fetchFoodResults(query);
-
       setEditApiFoods(items);
-
-      if (items.length === 0) {
-        setEditSearchError('검색된 음식이 없습니다.');
-      }
+      if (items.length === 0) setEditSearchError('검색된 음식이 없습니다.');
     } catch (error) {
       console.error(error);
       setEditApiFoods([]);
-
       setEditSearchError(
         error instanceof Error
           ? error.message
@@ -838,7 +754,6 @@ function App() {
     setEditFood(item.FOOD_NM_KR ?? '');
 
     const parsed = parseServingSize(item.SERVING_SIZE);
-
     setEditAmount(parsed ? String(parsed.amount) : '100');
     setEditApiFoods([]);
     setEditSearchError('');
@@ -848,7 +763,6 @@ function App() {
     if (!editFood.trim() || editingId === null) return;
 
     const originalMeal = meals.find((meal) => meal.id === editingId);
-
     if (!originalMeal) return;
 
     const sameFood =
@@ -928,11 +842,9 @@ function App() {
 
   const filteredMeals = meals.filter((meal) => {
     const matchesType = filterType === '전체' || meal.type === filterType;
-
     const matchesSearch = meal.food
       .toLowerCase()
       .includes(searchText.trim().toLowerCase());
-
     return matchesType && matchesSearch;
   });
 
@@ -961,7 +873,6 @@ function App() {
   ];
 
   const firstWeekday = new Date(calendarYear, calendarMonthNumber, 1).getDay();
-
   const daysInMonth = new Date(
     calendarYear,
     calendarMonthNumber + 1,
@@ -973,9 +884,7 @@ function App() {
     ...Array.from({ length: daysInMonth }, (_, index) => index + 1),
   ];
 
-  while (calendarCells.length % 7 !== 0) {
-    calendarCells.push(null);
-  }
+  while (calendarCells.length % 7 !== 0) calendarCells.push(null);
 
   const latestAllowedMonth = new Date(
     Number(today.slice(0, 4)),
@@ -1019,7 +928,6 @@ function App() {
       <main className="container">
         <section className="card">
           <h2>📅 기록 날짜 선택</h2>
-
           <div className="date-control">
             <input
               type="date"
@@ -1027,20 +935,15 @@ function App() {
               max={today}
               onChange={(e) => {
                 if (!e.target.value) return;
-
                 setSelectedDate(e.target.value);
-
                 const [year, month] = e.target.value.split('-').map(Number);
-
                 setCalendarMonth(new Date(year, month - 1, 1));
               }}
             />
-
             {!isToday && (
               <button
                 onClick={() => {
                   setSelectedDate(today);
-
                   setCalendarMonth(
                     new Date(
                       Number(today.slice(0, 4)),
@@ -1054,7 +957,6 @@ function App() {
               </button>
             )}
           </div>
-
           <p className="date-description">
             {isToday ? '오늘의 기록입니다.' : '선택한 날짜의 기록입니다.'}
           </p>
@@ -1062,7 +964,6 @@ function App() {
 
         <section className="card">
           <h2>🗓️ 식단 달력</h2>
-
           <div className="calendar-heading">
             <button
               aria-label="이전 달"
@@ -1074,11 +975,9 @@ function App() {
             >
               ‹
             </button>
-
             <strong>
               {calendarYear}년 {calendarMonthNumber + 1}월
             </strong>
-
             <button
               aria-label="다음 달"
               disabled={!canGoNextMonth}
@@ -1098,18 +997,14 @@ function App() {
                 {day}
               </div>
             ))}
-
             {calendarCells.map((day, index) => {
               if (day === null) {
-                return (
-                  <div className="calendar-day blank" key={`blank-${index}`} />
-                );
+                return <div className="calendar-day blank" key={`blank-${index}`} />;
               }
 
               const date = formatDate(
                 new Date(calendarYear, calendarMonthNumber, day)
               );
-
               const future = date > today;
               const selected = date === selectedDate;
               const hasRecord = monthHasRecord(day);
@@ -1130,7 +1025,6 @@ function App() {
               );
             })}
           </div>
-
           <p className="calendar-legend">
             <i /> 기록이 있는 날짜 · 날짜를 누르면 해당 식단을 볼 수 있어요.
           </p>
@@ -1138,13 +1032,11 @@ function App() {
 
         <section className="card">
           <h2>📊 식사 요약</h2>
-
           <div className="summary-grid">
             <div className="summary-item">
               <strong>{meals.length}</strong>
               <span>전체 기록</span>
             </div>
-
             {mealTypes.map((type) => (
               <div className="summary-item" key={type}>
                 <strong>{countByType(type)}</strong>
@@ -1156,7 +1048,6 @@ function App() {
 
         <section className="card">
           <h2>🍽️ 식사 기록하기</h2>
-
           <div className="input-group">
             <select
               value={mealType}
@@ -1166,7 +1057,6 @@ function App() {
                 <option key={type}>{type}</option>
               ))}
             </select>
-
             <input
               value={food}
               onChange={(e) => {
@@ -1199,9 +1089,7 @@ function App() {
           {food.trim() &&
             customFoods.some(
               (item) =>
-                normalizeFoodName(item.name).includes(
-                  normalizeFoodName(food)
-                ) ||
+                normalizeFoodName(item.name).includes(normalizeFoodName(food)) ||
                 normalizeFoodName(food).includes(normalizeFoodName(item.name))
             ) && (
               <div className="api-food-results">
@@ -1272,7 +1160,6 @@ function App() {
           {apiFoods.length > 0 && (
             <div className="api-food-results">
               <h3>식약처 검색 결과</h3>
-
               {apiFoods.map((item, index) => (
                 <button
                   type="button"
@@ -1294,7 +1181,6 @@ function App() {
             <label htmlFor="amount">
               먹은 양 {reference ? `(${reference.unit})` : '(g 또는 ml)'}
             </label>
-
             <input
               id="amount"
               type="number"
@@ -1321,7 +1207,6 @@ function App() {
                     </button>
                   ))}
                 </div>
-
                 <p className="calorie-unknown">
                   식약처 기준량 {reference.amount}
                   {reference.unit}을 기준으로 영양정보를 환산합니다.
@@ -1355,7 +1240,6 @@ function App() {
             {finalNutrition && (
               <div className="nutrition-preview">
                 <h3>🥗 식약처 영양성분 정보</h3>
-
                 <div className="nutrition-grid">
                   <div>
                     <strong>{finalNutrition.calories ?? '정보 없음'}</strong>
@@ -1453,7 +1337,6 @@ function App() {
           <button className="add-meal-button" onClick={addMeal}>
             기록하기
           </button>
-
           <p className="calorie-note">
             영양정보는 식약처 데이터의 기준량과 실제 입력한 섭취량을 비교해
             계산한 참고값입니다. 실제 음식의 조리법과 양에 따라 달라질 수
@@ -1463,7 +1346,6 @@ function App() {
 
         <section className="card">
           <h2>🥗 선택한 날짜의 영양 섭취 합계</h2>
-
           <div className="nutrition-grid">
             <div>
               <strong>{Math.round(dailyNutrition.calories)}</strong>
@@ -1482,7 +1364,6 @@ function App() {
               <span>지방 (g)</span>
             </div>
           </div>
-
           <p className="calorie-note">
             식약처 영양정보가 저장된 음식의 합계입니다. 영양정보가 없는 음식은
             합계에서 제외됩니다.
@@ -1491,43 +1372,35 @@ function App() {
 
         <section className="card">
           <h2>🤖 MealMate 스마트 식사 코치</h2>
-
           <p className="chart-description">
             오늘 기록한 음식의 이름을 바탕으로 식품군을 분석해요.
           </p>
-
           <div className="coach-status">
             <h3>{coachFeedback.title}</h3>
             <p>{coachFeedback.message}</p>
           </div>
-
           <h3 className="chart-subtitle">🍽️ 식품군 기록 현황</h3>
-
           <div className="nutrition-grid">
-            {(
-              ['곡류', '단백질', '채소', '과일', '유제품'] as FoodGroup[]
-            ).map((group) => {
-              const included = foodGroups.includes(group);
-
-              return (
-                <div key={group}>
-                  <strong>{included ? '✓' : '—'}</strong>
-                  <span>{group}</span>
-                  <small>{included ? '기록 확인' : '기록 없음'}</small>
-                </div>
-              );
-            })}
+            {(['곡류', '단백질', '채소', '과일', '유제품'] as FoodGroup[]).map(
+              (group) => {
+                const included = foodGroups.includes(group);
+                return (
+                  <div key={group}>
+                    <strong>{included ? '✓' : '—'}</strong>
+                    <span>{group}</span>
+                    <small>{included ? '기록 확인' : '기록 없음'}</small>
+                  </div>
+                );
+              }
+            )}
           </div>
-
           <div className="nutrition-preview">
             <h3>💡 다음 식사 제안</h3>
             <p>{coachFeedback.suggestion}</p>
           </div>
-
           {coachFeedback.missing.length > 0 && meals.length > 0 && (
             <div className="nutrition-preview">
               <h3>🥗 참고할 만한 음식</h3>
-
               {coachFeedback.missing.map((group) => (
                 <p key={group}>
                   <strong>{group}</strong>: {foodGroupSuggestions[group]}
@@ -1535,7 +1408,6 @@ function App() {
               ))}
             </div>
           )}
-
           <p className="calorie-note">
             이 기능은 음식 이름에 포함된 단어를 바탕으로 식품군을 추정합니다.
             실제 재료와 조리법에 따라 분류가 달라질 수 있습니다.
@@ -1546,14 +1418,11 @@ function App() {
 
         <section className="card">
           <h2>🥤 물 마시기</h2>
-
           <div className="water-box">
             <div className="water-count">
               💧 오늘 {validWater ? waterNumber.toFixed(2) : '0.00'}L 기록
             </div>
-
             <label htmlFor="water-liters">오늘 마신 물의 양 (L)</label>
-
             <input
               id="water-liters"
               type="number"
@@ -1563,7 +1432,6 @@ function App() {
               onChange={(e) => setWater(e.target.value)}
               placeholder="예: 1.5"
             />
-
             <div className="water-buttons">
               {[0.1, 0.2, 0.5].map((value) => (
                 <button
@@ -1572,18 +1440,15 @@ function App() {
                   key={value}
                   onClick={() => {
                     const current = Number(water);
-
                     const next =
                       Math.max(0, Number.isFinite(current) ? current : 0) +
                       value;
-
                     setWater(next.toFixed(2));
                   }}
                 >
                   +{value}L
                 </button>
               ))}
-
               <button
                 type="button"
                 className="water-remove"
@@ -1592,16 +1457,13 @@ function App() {
                 초기화
               </button>
             </div>
-
             <p>마신 물의 총량을 리터(L) 단위로 입력해 보세요.</p>
-
             {legacyWaterCups > 0 && (
               <p className="calorie-unknown">
                 이전에 잔 단위로 저장한 물 기록 {legacyWaterCups}잔은 잔 크기를
                 알 수 없어 L 통계에 포함하지 않았습니다.
               </p>
             )}
-
             {!validWater && (
               <p className="calorie-unknown">0 이상의 숫자를 입력해 주세요.</p>
             )}
@@ -1610,29 +1472,22 @@ function App() {
 
         <section className="card">
           <h2>📈 주간 영양 통계</h2>
-
           <p className="chart-description">
             선택한 날짜를 포함한 최근 7일의 영양 섭취량입니다.
           </p>
-
           <h3 className="chart-subtitle">칼로리 (kcal)</h3>
-
           <div className="weekly-chart nutrition-chart">
             {weeklyStats.map((day) => (
               <div className="weekly-column" key={day.date}>
                 <strong>{Math.round(day.nutrition.calories)}</strong>
-
                 <div className="bar-area">
                   <div
                     className="bar"
                     style={{
-                      height: `${
-                        (day.nutrition.calories / maxCalories) * 100
-                      }%`,
+                      height: `${(day.nutrition.calories / maxCalories) * 100}%`,
                     }}
                   />
                 </div>
-
                 <span>{day.label}</span>
               </div>
             ))}
@@ -1648,7 +1503,6 @@ function App() {
             return (
               <div className="nutrient-stat" key={key}>
                 <h3>{labels[key]}</h3>
-
                 <div className="nutrient-days">
                   {weeklyStats.map((day) => (
                     <div className="nutrient-day" key={day.date}>
@@ -1661,7 +1515,6 @@ function App() {
                           }}
                         />
                       </div>
-
                       <strong>{day.nutrition[key].toFixed(1)}</strong>
                       <span>{day.label}</span>
                     </div>
@@ -1674,30 +1527,23 @@ function App() {
 
         <section className="card">
           <h2>💧 주간 물 섭취 통계</h2>
-
           <p className="chart-description">
             최근 7일 동안 날짜별로 기록한 물 섭취량입니다.
           </p>
-
           <div className="weekly-chart water-chart">
             {weeklyStats.map((day) => (
               <div className="weekly-column" key={day.date}>
                 <strong>{day.water.toFixed(2)}L</strong>
-
                 <div className="bar-area">
                   <div
                     className="water-bar"
-                    style={{
-                      height: `${(day.water / maxWater) * 100}%`,
-                    }}
+                    style={{ height: `${(day.water / maxWater) * 100}%` }}
                   />
                 </div>
-
                 <span>{day.label}</span>
               </div>
             ))}
           </div>
-
           <p className="calorie-note">
             예전 잔 단위 기록은 실제 잔 용량을 알 수 없어 이 통계에서
             제외됩니다.
@@ -1706,7 +1552,6 @@ function App() {
 
         <section className="card">
           <h2>🔎 먹은 음식 검색</h2>
-
           <input
             className="search-input"
             type="search"
@@ -1714,15 +1559,12 @@ function App() {
             onChange={(e) => setSearchText(e.target.value)}
             placeholder="음식 이름을 검색하세요"
           />
-
           <div className="filter-buttons">
             {filters.map((filter) => (
               <button
                 key={filter}
                 className={
-                  filterType === filter
-                    ? 'filter-button active'
-                    : 'filter-button'
+                  filterType === filter ? 'filter-button active' : 'filter-button'
                 }
                 onClick={() => setFilterType(filter)}
               >
@@ -1782,7 +1624,6 @@ function App() {
                       {editApiFoods.length > 0 && (
                         <div className="api-food-results">
                           <h3>변경할 음식 선택</h3>
-
                           {editApiFoods.map((item, index) => (
                             <button
                               type="button"
@@ -1829,7 +1670,6 @@ function App() {
                                 onChange={(e) => setEditAmount(e.target.value)}
                               />
                             </label>
-
                             <div className="amount-quick-buttons">
                               {[100, 150, 200, 300].map((value) => (
                                 <button
@@ -1861,7 +1701,6 @@ function App() {
                         <button className="save-button" onClick={saveEdit}>
                           저장
                         </button>
-
                         <button className="cancel-button" onClick={cancelEdit}>
                           취소
                         </button>
@@ -1872,13 +1711,11 @@ function App() {
                       <div className="meal-info">
                         <span className="meal-type">{meal.type}</span>
                         <strong>{meal.food}</strong>
-
                         <small className="meal-calories">
                           {meal.nutrition?.calories !== undefined
                             ? `약 ${meal.nutrition.calories} kcal`
                             : '영양정보 미입력'}
                         </small>
-
                         <small className="meal-nutrition">
                           먹은 양:{' '}
                           {meal.amount !== undefined
@@ -1887,7 +1724,6 @@ function App() {
                               ? `기존 기록 ${meal.serving}배`
                               : '양 정보 없음'}
                         </small>
-
                         {meal.nutrition && (
                           <small className="meal-nutrition">
                             단백질 {meal.nutrition.protein ?? '-'}g · 탄수화물{' '}
@@ -1896,7 +1732,6 @@ function App() {
                           </small>
                         )}
                       </div>
-
                       <div className="meal-actions">
                         <button
                           className="edit-button"
@@ -1904,7 +1739,6 @@ function App() {
                         >
                           수정
                         </button>
-
                         <button
                           className="delete-button"
                           onClick={() => deleteMeal(meal.id)}
