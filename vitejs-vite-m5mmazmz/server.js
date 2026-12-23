@@ -1,4 +1,3 @@
-
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
@@ -18,16 +17,18 @@ const API_URL =
   'https://apis.data.go.kr/1471000/FoodNtrCpntDbInfo03/getFoodNtrCpntDbInq03';
 
 // 캐시 설정
-const CACHE_TIME = 30 * 60 * 1000;
+const CACHE_TIME = 30 * 60 * 1000; // 30분
 const MAX_CACHE_SIZE = 200;
 
 const searchCache = new Map();
 const pendingRequests = new Map();
 
+// 검색어 정리
 function normalizeQuery(name) {
   return name.trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
+// 음식 목록 추출
 function getItems(data) {
   const body = data?.body;
   const items = body?.items?.item ?? body?.items;
@@ -73,6 +74,7 @@ async function searchAPI(params) {
 
 // 캐시 저장
 function saveCache(key, data) {
+  // 기존 항목 삭제 후 다시 추가해 최근 사용 순서 유지
   searchCache.delete(key);
 
   while (searchCache.size >= MAX_CACHE_SIZE) {
@@ -88,74 +90,6 @@ function saveCache(key, data) {
     expiresAt: Date.now() + CACHE_TIME,
   });
 }
-
-// 공통 검색 함수
-async function getFoodSearchResult(name) {
-  const cacheKey = normalizeQuery(name);
-
-  // 캐시 확인
-  const cached = searchCache.get(cacheKey);
-
-  if (cached && cached.expiresAt > Date.now()) {
-    searchCache.delete(cacheKey);
-    searchCache.set(cacheKey, cached);
-
-    return {
-      ...cached.data,
-      cached: true,
-    };
-  }
-
-  if (cached) {
-    searchCache.delete(cacheKey);
-  }
-
-  // 동일 검색어의 중복 요청 방지
-  let request = pendingRequests.get(cacheKey);
-
-  if (!request) {
-    const params = new URLSearchParams({
-      serviceKey: process.env.FOOD_API_KEY,
-      pageNo: '1',
-      numOfRows: '30',
-      type: 'json',
-      FOOD_NM_KR: name,
-    });
-
-    request = searchAPI(params)
-      .then(({ totalCount, items }) => {
-        const result = {
-          success: true,
-          totalCount,
-          items,
-        };
-
-        saveCache(cacheKey, result);
-
-        return result;
-      })
-      .finally(() => {
-        pendingRequests.delete(cacheKey);
-      });
-
-    pendingRequests.set(cacheKey, request);
-  }
-
-  const result = await request;
-
-  return {
-    ...result,
-    cached: false,
-  };
-}
-
-// 서버 상태 확인 및 Render 깨우기
-app.get('/api/health', (req, res) => {
-  res.json({
-    success: true,
-    message: 'MealMate 서버가 정상적으로 실행 중입니다.',
-  });
-});
 
 // 음식 검색
 app.get('/api/foods', async (req, res) => {
@@ -173,10 +107,64 @@ app.get('/api/foods', async (req, res) => {
       throw new Error('FOOD_API_KEY 환경변수를 확인해 주세요.');
     }
 
-    const result = await getFoodSearchResult(name);
+    const cacheKey = normalizeQuery(name);
+
+    // 캐시 확인
+    const cached = searchCache.get(cacheKey);
+
+    if (cached && cached.expiresAt > Date.now()) {
+      searchCache.delete(cacheKey);
+      searchCache.set(cacheKey, cached);
+
+      return res.json({
+        ...cached.data,
+        cached: true,
+      });
+    }
+
+    if (cached) {
+      searchCache.delete(cacheKey);
+    }
+
+    // 같은 검색어의 중복 요청 방지
+    let request = pendingRequests.get(cacheKey);
+
+    if (!request) {
+      const params = new URLSearchParams({
+        serviceKey: process.env.FOOD_API_KEY,
+        pageNo: '1',
+        numOfRows: '30',
+        type: 'json',
+        FOOD_NM_KR: name,
+      });
+
+      request = searchAPI(params)
+        .then(({ totalCount, items }) => {
+          const result = {
+            success: true,
+            totalCount,
+            items,
+          };
+
+          // 검색 결과가 없어도 캐시
+          saveCache(cacheKey, result);
+
+          return result;
+        })
+        .finally(() => {
+          pendingRequests.delete(cacheKey);
+        });
+
+      pendingRequests.set(cacheKey, request);
+    }
+
+    const result = await request;
 
     if (!res.headersSent) {
-      res.json(result);
+      res.json({
+        ...result,
+        cached: false,
+      });
     }
   } catch (error) {
     console.error('음식 검색 오류:', error.message);
