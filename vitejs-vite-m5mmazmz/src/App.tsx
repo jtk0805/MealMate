@@ -129,8 +129,10 @@ const foodGroupSuggestions: Record<FoodGroup, string> = {
 };
 
 // 음식 검색 캐시
-const FOOD_SEARCH_CACHE_TIME = 30 * 60 * 1000;
-const MAX_FOOD_CACHE_SIZE = 200;
+const FOOD_SEARCH_CACHE_TIME = 7 * 24 * 60 * 60 * 1000; // 7일
+const EMPTY_SEARCH_CACHE_TIME = 30 * 60 * 1000; // 결과 없음은 30분
+const MAX_FOOD_CACHE_SIZE = 50; // 기록 저장 공간을 차지하지 않도록 제한
+const FOOD_CACHE_KEY = 'mealmate-search-cache';
 
 const foodSearchCache = new Map<
   string,
@@ -138,6 +140,33 @@ const foodSearchCache = new Map<
 >();
 
 const foodSearchPending = new Map<string, Promise<ApiFood[]>>();
+
+// 저장해 둔 검색 결과 불러오기 (새로고침·서버 휴면 후에도 사용)
+try {
+  const saved = JSON.parse(localStorage.getItem(FOOD_CACHE_KEY) ?? '[]');
+
+  for (const [key, value] of saved) {
+    if (Array.isArray(value?.items) && value.expiresAt > Date.now()) {
+      foodSearchCache.set(key, value);
+    }
+  }
+} catch {
+  // 저장된 캐시가 없거나 손상되면 빈 캐시로 시작
+}
+
+function persistFoodCache() {
+  try {
+    localStorage.setItem(
+      FOOD_CACHE_KEY,
+      JSON.stringify(
+        [...foodSearchCache].filter(([, value]) => value.items.length > 0)
+      )
+    );
+  } catch {
+    // 저장 공간이 부족하면 검색 캐시만 지움
+    localStorage.removeItem(FOOD_CACHE_KEY);
+  }
+}
 
 function analyzeFoodGroups(meals: Meal[]): FoodGroup[] {
   const found = new Set<FoodGroup>();
@@ -441,8 +470,13 @@ async function fetchFoodResults(name: string): Promise<ApiFood[]> {
     // 결과 저장
     foodSearchCache.set(cacheKey, {
       items: sortedItems,
-      expiresAt: Date.now() + FOOD_SEARCH_CACHE_TIME,
+      expiresAt:
+        Date.now() +
+        (sortedItems.length
+          ? FOOD_SEARCH_CACHE_TIME
+          : EMPTY_SEARCH_CACHE_TIME),
     });
+    persistFoodCache();
 
     return sortedItems;
   })();
@@ -521,7 +555,8 @@ function App() {
   useEffect(() => {
     const query = food.trim();
 
-    if (!query || selectedApiFood) {
+    // 조합 중인 낱자(예: "김ㅂ")는 요청하지 않음
+    if (!query || selectedApiFood || /[ㄱ-ㅎㅏ-ㅣ]/.test(query)) {
       setApiFoods([]);
       return;
     }
