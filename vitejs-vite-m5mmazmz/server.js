@@ -17,8 +17,19 @@ const API_URL =
   'https://apis.data.go.kr/1471000/FoodNtrCpntDbInfo03/getFoodNtrCpntDbInq03';
 
 // 캐시 설정
-const CACHE_TIME = 30 * 60 * 1000; // 30분
-const MAX_CACHE_SIZE = 200;
+const CACHE_TIME = 24 * 60 * 60 * 1000; // 24시간 (영양정보는 자주 바뀌지 않음)
+const EMPTY_CACHE_TIME = 30 * 60 * 1000; // 결과 없음은 30분
+const MAX_CACHE_SIZE = 500;
+
+// 화면에서 실제로 사용하는 항목만 전달
+const FOOD_FIELDS = [
+  'FOOD_CD', 'FOOD_NM_KR', 'SERVING_SIZE',
+  'AMT_NUM1', 'AMT_NUM3', 'AMT_NUM4', 'AMT_NUM6',
+];
+
+function pickFields(item) {
+  return Object.fromEntries(FOOD_FIELDS.map((key) => [key, item?.[key]]));
+}
 
 const searchCache = new Map();
 const pendingRequests = new Map();
@@ -35,7 +46,7 @@ function getItems(data) {
 
   if (!items) return [];
 
-  return Array.isArray(items) ? items : [items];
+  return (Array.isArray(items) ? items : [items]).map(pickFields);
 }
 
 // 식약처 API 요청
@@ -87,12 +98,56 @@ function saveCache(key, data) {
 
   searchCache.set(key, {
     data,
-    expiresAt: Date.now() + CACHE_TIME,
+    expiresAt:
+      Date.now() + (data.items.length ? CACHE_TIME : EMPTY_CACHE_TIME),
   });
+}
+
+// 식약처 조회 (같은 검색어의 동시 요청은 하나로 합침)
+function loadFoods(cacheKey, name) {
+  let request = pendingRequests.get(cacheKey);
+
+  if (request) return request;
+
+  const params = new URLSearchParams({
+    serviceKey: process.env.FOOD_API_KEY,
+    pageNo: '1',
+    numOfRows: '30',
+    type: 'json',
+    FOOD_NM_KR: name,
+  });
+
+  const startedAt = Date.now();
+
+  request = searchAPI(params)
+    .then(({ totalCount, items }) => {
+      const result = { success: true, totalCount, items };
+
+      // 검색 결과가 없어도 캐시
+      saveCache(cacheKey, result);
+
+      return result;
+    })
+    .finally(() => {
+      console.log(`식약처 응답 "${cacheKey}": ${Date.now() - startedAt}ms`);
+      pendingRequests.delete(cacheKey);
+    });
+
+  pendingRequests.set(cacheKey, request);
+
+  return request;
 }
 
 // 음식 검색
 app.get('/api/foods', async (req, res) => {
+  const startedAt = Date.now();
+
+  // 브라우저 개발자 도구에서 처리 시간을 확인할 수 있도록 표시
+  const send = (result, source) => {
+    res.set('Server-Timing', `${source};dur=${Date.now() - startedAt}`);
+    res.json({ ...result, cached: source !== 'mfds' });
+  };
+
   try {
     const name = String(req.query.name || '').trim();
 
@@ -108,64 +163,26 @@ app.get('/api/foods', async (req, res) => {
     }
 
     const cacheKey = normalizeQuery(name);
-
-    // 캐시 확인
     const cached = searchCache.get(cacheKey);
 
-    if (cached && cached.expiresAt > Date.now()) {
+    if (cached) {
+      // 최근 사용 순서 갱신
       searchCache.delete(cacheKey);
       searchCache.set(cacheKey, cached);
 
-      return res.json({
-        ...cached.data,
-        cached: true,
-      });
-    }
+      if (cached.expiresAt > Date.now()) {
+        return send(cached.data, 'cache');
+      }
 
-    if (cached) {
-      searchCache.delete(cacheKey);
-    }
-
-    // 같은 검색어의 중복 요청 방지
-    let request = pendingRequests.get(cacheKey);
-
-    if (!request) {
-      const params = new URLSearchParams({
-        serviceKey: process.env.FOOD_API_KEY,
-        pageNo: '1',
-        numOfRows: '30',
-        type: 'json',
-        FOOD_NM_KR: name,
+      // 만료된 결과는 먼저 보여 주고, 뒤에서 새로 받아 옴
+      loadFoods(cacheKey, name).catch((error) => {
+        console.error('캐시 갱신 오류:', error.message);
       });
 
-      request = searchAPI(params)
-        .then(({ totalCount, items }) => {
-          const result = {
-            success: true,
-            totalCount,
-            items,
-          };
-
-          // 검색 결과가 없어도 캐시
-          saveCache(cacheKey, result);
-
-          return result;
-        })
-        .finally(() => {
-          pendingRequests.delete(cacheKey);
-        });
-
-      pendingRequests.set(cacheKey, request);
+      return send(cached.data, 'stale');
     }
 
-    const result = await request;
-
-    if (!res.headersSent) {
-      res.json({
-        ...result,
-        cached: false,
-      });
-    }
+    send(await loadFoods(cacheKey, name), 'mfds');
   } catch (error) {
     console.error('음식 검색 오류:', error.message);
 
