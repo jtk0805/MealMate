@@ -18,6 +18,14 @@ app.use(express.json());
 const API_URL =
   'https://apis.data.go.kr/1471000/FoodNtrCpntDbInfo03/getFoodNtrCpntDbInq03';
 
+// 캐시 설정
+const CACHE_TIME = 5 * 60 * 1000; // 5분
+const MAX_CACHE_SIZE = 100;
+
+const searchCache = new Map();
+const pendingRequests = new Map();
+
+// API 응답에서 음식 목록 추출
 function getItems(data) {
   const body = data?.body;
   const items = body?.items?.item ?? body?.items;
@@ -26,9 +34,14 @@ function getItems(data) {
   return Array.isArray(items) ? items : [items];
 }
 
+// 식약처 API 요청
 async function searchAPI(params) {
   const url = `${API_URL}?${params.toString()}`;
-  const response = await fetch(url);
+
+  const response = await fetch(url, {
+    signal: AbortSignal.timeout(15000),
+  });
+
   const text = await response.text();
 
   let data;
@@ -36,11 +49,15 @@ async function searchAPI(params) {
   try {
     data = JSON.parse(text);
   } catch {
-    throw new Error('API 응답이 JSON 형식이 아닙니다: ' + text.slice(0, 300));
+    throw new Error(
+      'API 응답이 JSON 형식이 아닙니다: ' + text.slice(0, 300)
+    );
   }
 
   if (!response.ok) {
-    throw new Error(`HTTP 오류 ${response.status}: ${text.slice(0, 300)}`);
+    throw new Error(
+      `HTTP 오류 ${response.status}: ${text.slice(0, 300)}`
+    );
   }
 
   if (data?.header?.resultCode !== '00') {
@@ -50,6 +67,19 @@ async function searchAPI(params) {
   }
 
   return getItems(data);
+}
+
+// 검색 결과 캐시에 저장
+function saveCache(key, data) {
+  if (searchCache.size >= MAX_CACHE_SIZE) {
+    const oldestKey = searchCache.keys().next().value;
+    if (oldestKey) searchCache.delete(oldestKey);
+  }
+
+  searchCache.set(key, {
+    data,
+    expiresAt: Date.now() + CACHE_TIME,
+  });
 }
 
 // 음식 검색 API
@@ -68,53 +98,95 @@ app.get('/api/foods', async (req, res) => {
       throw new Error('FOOD_API_KEY 환경변수를 확인해 주세요.');
     }
 
-    const commonParams = {
-      serviceKey: process.env.FOOD_API_KEY,
-      pageNo: '1',
-      numOfRows: '30',
-      type: 'json',
-    };
+    // 공백을 정리한 검색어를 캐시 키로 사용
+    const cacheKey = name.replace(/\s+/g, ' ').toLowerCase();
 
-    const foodParams = new URLSearchParams({
-      ...commonParams,
-      FOOD_NM_KR: name,
-    });
+    // 기존 캐시 확인
+    const cached = searchCache.get(cacheKey);
 
-    const makerParams = new URLSearchParams({
-      ...commonParams,
-      MAKER_NM: name,
-    });
+    if (cached && cached.expiresAt > Date.now()) {
+      return res.json({
+        ...cached.data,
+        cached: true,
+      });
+    }
 
-    const [foodItems, makerItems] = await Promise.all([
-      searchAPI(foodParams),
-      searchAPI(makerParams),
-    ]);
+    // 만료된 캐시 삭제
+    if (cached) {
+      searchCache.delete(cacheKey);
+    }
 
-    const uniqueItems = [
-      ...new Map(
-        [...foodItems, ...makerItems].map((item) => [
-          item.FOOD_CD || item.FOOD_NM_KR,
-          item,
-        ])
-      ).values(),
-    ];
+    // 같은 검색이 진행 중이면 기존 요청을 공유
+    let request = pendingRequests.get(cacheKey);
+
+    if (!request) {
+      const commonParams = {
+        serviceKey: process.env.FOOD_API_KEY,
+        pageNo: '1',
+        numOfRows: '30',
+        type: 'json',
+      };
+
+      const foodParams = new URLSearchParams({
+        ...commonParams,
+        FOOD_NM_KR: name,
+      });
+
+      const makerParams = new URLSearchParams({
+        ...commonParams,
+        MAKER_NM: name,
+      });
+
+      request = Promise.all([
+        searchAPI(foodParams),
+        searchAPI(makerParams),
+      ])
+        .then(([foodItems, makerItems]) => {
+          const uniqueItems = [
+            ...new Map(
+              [...foodItems, ...makerItems].map((item) => [
+                item.FOOD_CD || item.FOOD_NM_KR,
+                item,
+              ])
+            ).values(),
+          ];
+
+          const result = {
+            success: true,
+            totalCount: uniqueItems.length,
+            items: uniqueItems,
+          };
+
+          saveCache(cacheKey, result);
+
+          return result;
+        })
+        .finally(() => {
+          pendingRequests.delete(cacheKey);
+        });
+
+      pendingRequests.set(cacheKey, request);
+    }
+
+    const result = await request;
 
     res.json({
-      success: true,
-      totalCount: uniqueItems.length,
-      items: uniqueItems,
+      ...result,
+      cached: false,
     });
   } catch (error) {
     console.error('음식 검색 오류:', error.message);
 
     res.status(500).json({
       success: false,
-      message: error.message,
+      message: error.name === 'TimeoutError'
+        ? '식약처 API 응답 시간이 초과되었습니다. 다시 시도해 주세요.'
+        : error.message,
     });
   }
 });
 
-// Vite로 빌드한 웹 화면 제공
+// Vite 빌드 파일 제공
 app.use(express.static(distPath));
 
 // React 페이지 경로 처리
@@ -128,14 +200,10 @@ app.use((req, res, next) => {
   });
 });
 
-// Render가 지정하는 포트 사용
+// Render 포트 설정
 const PORT = process.env.PORT || 3001;
 
+// 서버는 반드시 한 번만 실행
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`MealMate 서버 실행 중: ${PORT}`);
-});
-
-
-app.listen(PORT, () => {
-  console.log(`MealMate API 서버 실행 중: ${PORT}`);
 });
