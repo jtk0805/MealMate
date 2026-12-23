@@ -1,3 +1,4 @@
+
 import { useEffect, useRef, useState } from 'react';
 import './App.css';
 
@@ -37,6 +38,7 @@ type SavedData = {
 };
 
 type ApiFood = {
+  FOOD_CD?: string;
   FOOD_NM_KR?: string;
   SERVING_SIZE?: string;
   AMT_NUM1?: string | number;
@@ -111,8 +113,8 @@ function loadSavedData(date: string): SavedData {
           typeof parsed.water === 'number' && parsed.waterLiters === undefined
             ? Math.max(0, parsed.water)
             : typeof parsed.legacyWaterCups === 'number'
-            ? Math.max(0, parsed.legacyWaterCups)
-            : 0,
+              ? Math.max(0, parsed.legacyWaterCups)
+              : 0,
       };
     }
   } catch (error) {
@@ -185,7 +187,8 @@ function parseServingSize(
 
   return {
     amount,
-    unit: rawUnit === 'kg' || rawUnit === 'g' || rawUnit === '㎏' ? 'g' : 'ml',
+    unit:
+      rawUnit === 'kg' || rawUnit === 'g' || rawUnit === '㎏' ? 'g' : 'ml',
   };
 }
 
@@ -234,6 +237,28 @@ function sortApiFoods(items: ApiFood[], query: string): ApiFood[] {
   });
 }
 
+function extractApiItems(result: any): ApiFood[] {
+  const items =
+    result?.items ??
+    result?.body?.items?.item ??
+    result?.body?.items ??
+    result?.data?.body?.items?.item ??
+    result?.data?.body?.items ??
+    result?.data?.data?.body?.items?.item ??
+    result?.data?.data?.body?.items ??
+    [];
+
+  if (!Array.isArray(items)) {
+    if (items && typeof items === 'object') {
+      return [items as ApiFood];
+    }
+
+    return [];
+  }
+
+  return items;
+}
+
 function App() {
   const today = getToday();
 
@@ -243,18 +268,21 @@ function App() {
 
   const [meals, setMeals] = useState<Meal[]>(initialData.meals);
   const [food, setFood] = useState('');
-  // 입력창에 표시되는 최신 음식 이름을 즉시 보관해 저장 시 오래된 상태값을 사용하지 않도록 합니다.
+
   const foodNameRef = useRef('');
+
   const updateFoodName = (value: string) => {
     foodNameRef.current = value;
     setFood(value);
   };
+
   const [mealType, setMealType] = useState<MealType>('아침');
   const [amount, setAmount] = useState('100');
   const [manualCalories, setManualCalories] = useState('');
   const [manualProtein, setManualProtein] = useState('');
   const [manualCarbs, setManualCarbs] = useState('');
   const [manualFat, setManualFat] = useState('');
+
   const [customFoods, setCustomFoods] = useState<CustomFood[]>(() => {
     try {
       const saved = localStorage.getItem('mealmate-custom-foods');
@@ -264,6 +292,7 @@ function App() {
       return [];
     }
   });
+
   const [water, setWater] = useState(String(initialData.waterLiters));
   const [legacyWaterCups, setLegacyWaterCups] = useState(
     initialData.legacyWaterCups
@@ -322,14 +351,17 @@ function App() {
     manualCarbs,
     manualFat,
   ];
+
   const hasManualNutrition = manualNutritionInputs.some(
     (value) => value.trim() !== ''
   );
+
   const manualNutritionValid = manualNutritionInputs.every((value) => {
     if (value.trim() === '') return true;
     const number = Number(value);
     return Number.isFinite(number) && number >= 0;
   });
+
   const manualNutrition: Nutrition | undefined = hasManualNutrition
     ? {
         calories:
@@ -341,37 +373,37 @@ function App() {
       }
     : undefined;
 
+  // 식약처 음식 검색: 버튼 또는 Enter를 눌렀을 때만 실행
   const searchFoodApi = async (name: string) => {
     const query = name.trim();
 
     if (!query) {
       setApiFoods([]);
-      setSearchError('');
+      setSearchError('음식 이름을 입력해 주세요.');
       return;
     }
 
+    if (isSearching) return;
+
     setIsSearching(true);
     setSearchError('');
+    setApiFoods([]);
+    setSelectedApiFood(null);
 
     try {
       const response = await fetch(
         `/api/foods?name=${encodeURIComponent(query)}`
       );
 
-      if (!response.ok) throw new Error('검색 요청에 실패했습니다.');
-
       const result = await response.json();
 
-      const items =
-        result?.items ??
-        result?.body?.items ??
-        result?.data?.body?.items ??
-        result?.data?.data?.body?.items ??
-        [];
-
-      if (!Array.isArray(items)) {
-        throw new Error('검색 결과 형식이 올바르지 않습니다.');
+      if (!response.ok || result?.success === false) {
+        throw new Error(
+          result?.message || '검색 요청에 실패했습니다.'
+        );
       }
+
+      const items = extractApiItems(result);
 
       const validItems = items.filter(
         (item: ApiFood) =>
@@ -386,7 +418,11 @@ function App() {
     } catch (error) {
       console.error(error);
       setApiFoods([]);
-      setSearchError('검색에 실패했습니다. API 서버를 확인해 주세요.');
+      setSearchError(
+        error instanceof Error
+          ? error.message
+          : '검색에 실패했습니다. API 서버를 확인해 주세요.'
+      );
     } finally {
       setIsSearching(false);
     }
@@ -403,66 +439,6 @@ function App() {
       console.error('직접 등록한 음식 정보를 저장하지 못했습니다.', error);
     }
   }, [customFoods]);
-
-  useEffect(() => {
-    const query = food.trim();
-
-    if (!query || selectedApiFood) {
-      setApiFoods([]);
-      setSearchError('');
-      return;
-    }
-
-    const controller = new AbortController();
-
-    const timer = window.setTimeout(async () => {
-      setIsSearching(true);
-      setSearchError('');
-
-      try {
-        const response = await fetch(
-          `/api/foods?name=${encodeURIComponent(query)}`,
-          { signal: controller.signal }
-        );
-
-        if (!response.ok) throw new Error('검색 요청에 실패했습니다.');
-
-        const result = await response.json();
-
-        const items =
-          result?.items ??
-          result?.body?.items ??
-          result?.data?.body?.items ??
-          result?.data?.data?.body?.items ??
-          [];
-
-        if (!Array.isArray(items)) {
-          throw new Error('검색 결과 형식이 올바르지 않습니다.');
-        }
-
-        const validItems = items.filter(
-          (item: ApiFood) =>
-            item.FOOD_NM_KR && readNumber(item.AMT_NUM1) !== undefined
-        );
-
-        setApiFoods(sortApiFoods(validItems, query));
-        setSearchError(validItems.length === 0 ? '검색 결과가 없습니다.' : '');
-      } catch (error) {
-        if (error instanceof Error && error.name === 'AbortError') return;
-
-        console.error(error);
-        setApiFoods([]);
-        setSearchError('검색에 실패했습니다. API 서버를 확인해 주세요.');
-      } finally {
-        if (!controller.signal.aborted) setIsSearching(false);
-      }
-    }, 400);
-
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [food, selectedApiFood]);
 
   const chooseApiFood = (item: ApiFood) => {
     setSelectedApiFood(item);
@@ -544,12 +520,12 @@ function App() {
       !selectedApiFood && manualNutrition
         ? manualNutrition
         : !selectedApiFood && baseCalories !== undefined
-        ? { calories: baseCalories }
-        : undefined;
+          ? { calories: baseCalories }
+          : undefined;
 
-    // 직접 입력한 영양정보가 있으면 음식 이름과 함께 재사용 목록에 저장
     if (!selectedApiFood && manualNutrition) {
       const normalizedName = normalizeFoodName(foodNameToSave);
+
       setCustomFoods((prev) => [
         ...prev.filter(
           (item) => normalizeFoodName(item.name) !== normalizedName
@@ -612,6 +588,8 @@ function App() {
       return;
     }
 
+    if (isEditSearching) return;
+
     setIsEditSearching(true);
     setEditSearchError('');
     setSelectedEditApiFood(null);
@@ -621,20 +599,15 @@ function App() {
         `/api/foods?name=${encodeURIComponent(query)}`
       );
 
-      if (!response.ok) throw new Error('검색 요청에 실패했습니다.');
-
       const result = await response.json();
 
-      const items =
-        result?.items ??
-        result?.body?.items ??
-        result?.data?.body?.items ??
-        result?.data?.data?.body?.items ??
-        [];
-
-      if (!Array.isArray(items)) {
-        throw new Error('검색 결과 형식이 올바르지 않습니다.');
+      if (!response.ok || result?.success === false) {
+        throw new Error(
+          result?.message || '검색 요청에 실패했습니다.'
+        );
       }
+
+      const items = extractApiItems(result);
 
       const validItems = items.filter(
         (item: ApiFood) =>
@@ -649,7 +622,11 @@ function App() {
     } catch (error) {
       console.error(error);
       setEditApiFoods([]);
-      setEditSearchError('검색에 실패했습니다. API 서버를 확인해 주세요.');
+      setEditSearchError(
+        error instanceof Error
+          ? error.message
+          : '검색에 실패했습니다. API 서버를 확인해 주세요.'
+      );
     } finally {
       setIsEditSearching(false);
     }
@@ -691,7 +668,6 @@ function App() {
 
     if (selectedEditApiFood) {
       const editReference = parseServingSize(selectedEditApiFood.SERVING_SIZE);
-
       const editAmountNumber = Number(editAmount);
 
       if (!editReference) {
@@ -759,7 +735,6 @@ function App() {
     return matchesType && matchesSearch;
   });
 
-  // 현재 날짜의 물 기록은 React 상태를 직접 사용해 즉시 통계에 반영
   const waterNumber = Number(water);
   const validWater = Number.isFinite(waterNumber) && waterNumber >= 0;
 
@@ -809,7 +784,6 @@ function App() {
 
   const monthHasRecord = (day: number) => {
     const date = formatDate(new Date(calendarYear, calendarMonthNumber, day));
-
     const data = loadSavedData(date);
 
     return (
@@ -1650,8 +1624,8 @@ function App() {
                           {meal.amount !== undefined
                             ? `${meal.amount}${meal.amountUnit ?? 'g'}`
                             : meal.serving !== undefined
-                            ? `기존 기록 ${meal.serving}배`
-                            : '양 정보 없음'}
+                              ? `기존 기록 ${meal.serving}배`
+                              : '양 정보 없음'}
                         </small>
 
                         {meal.nutrition && (
