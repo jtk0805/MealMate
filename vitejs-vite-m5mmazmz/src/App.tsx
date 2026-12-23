@@ -129,6 +129,17 @@ const foodGroupSuggestions: Record<FoodGroup, string> = {
   유제품: '우유나 요거트 등을 선택해 볼 수 있어요.',
 };
 
+// 음식 검색 캐시
+const FOOD_SEARCH_CACHE_TIME = 30 * 60 * 1000;
+const MAX_FOOD_CACHE_SIZE = 200;
+
+const foodSearchCache = new Map<
+  string,
+  { items: ApiFood[]; expiresAt: number }
+>();
+
+const foodSearchPending = new Map<string, Promise<ApiFood[]>>();
+
 function analyzeFoodGroups(meals: Meal[]): FoodGroup[] {
   const found = new Set<FoodGroup>();
 
@@ -368,6 +379,84 @@ function extractApiItems(result: any): ApiFood[] {
   return items;
 }
 
+// 캐시를 이용한 음식 검색
+async function fetchFoodResults(name: string): Promise<ApiFood[]> {
+  const query = name.trim();
+  const cacheKey = query.replace(/\s+/g, ' ').toLowerCase();
+
+  if (!cacheKey) return [];
+
+  // 캐시 확인
+  const cached = foodSearchCache.get(cacheKey);
+
+  if (cached && cached.expiresAt > Date.now()) {
+    // 최근 사용한 항목으로 이동
+    foodSearchCache.delete(cacheKey);
+    foodSearchCache.set(cacheKey, cached);
+
+    return cached.items;
+  }
+
+  if (cached) {
+    foodSearchCache.delete(cacheKey);
+  }
+
+  // 이미 진행 중인 동일 검색 요청 확인
+  const pending = foodSearchPending.get(cacheKey);
+
+  if (pending) {
+    return pending;
+  }
+
+  const request = (async () => {
+    const response = await fetch(
+      `/api/foods?name=${encodeURIComponent(query)}`
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || result?.success === false) {
+      throw new Error(
+        result?.message || '검색 요청에 실패했습니다.'
+      );
+    }
+
+    const items = extractApiItems(result);
+
+    const validItems = items.filter(
+      (item: ApiFood) =>
+        item.FOOD_NM_KR && readNumber(item.AMT_NUM1) !== undefined
+    );
+
+    const sortedItems = sortApiFoods(validItems, query);
+
+    // 캐시 크기 관리
+    while (foodSearchCache.size >= MAX_FOOD_CACHE_SIZE) {
+      const oldestKey = foodSearchCache.keys().next().value;
+
+      if (oldestKey === undefined) break;
+
+      foodSearchCache.delete(oldestKey);
+    }
+
+    // 결과 저장
+    foodSearchCache.set(cacheKey, {
+      items: sortedItems,
+      expiresAt: Date.now() + FOOD_SEARCH_CACHE_TIME,
+    });
+
+    return sortedItems;
+  })();
+
+  foodSearchPending.set(cacheKey, request);
+
+  try {
+    return await request;
+  } finally {
+    foodSearchPending.delete(cacheKey);
+  }
+}
+
 function App() {
   const today = getToday();
 
@@ -429,6 +518,43 @@ function App() {
     return new Date(year, month - 1, 1);
   });
 
+  // 입력하는 동안 미리 검색
+  useEffect(() => {
+    const query = food.trim();
+
+    if (!query || selectedApiFood) {
+      setApiFoods([]);
+      return;
+    }
+
+    let cancelled = false;
+
+    const timer = window.setTimeout(async () => {
+      try {
+        const items = await fetchFoodResults(query);
+
+        if (
+          !cancelled &&
+          foodNameRef.current.trim() === query
+        ) {
+          setApiFoods(items);
+          setSearchError(
+            items.length === 0 ? '검색된 음식이 없습니다.' : ''
+          );
+        }
+      } catch (error) {
+        if (!cancelled) {
+          console.error('미리 검색 오류:', error);
+        }
+      }
+    }, 400);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [food, selectedApiFood]);
+
   const matchedFood = Object.keys(foodDatabase).find(
     (name) => name.toLowerCase() === food.trim().toLowerCase()
   );
@@ -484,6 +610,7 @@ function App() {
       }
     : undefined;
 
+  // 검색 버튼을 누르면 미리 받아 둔 결과를 우선 사용
   const searchFoodApi = async (name: string) => {
     const query = name.trim();
 
@@ -493,41 +620,24 @@ function App() {
       return;
     }
 
-    if (isSearching) return;
-
     setIsSearching(true);
     setSearchError('');
-    setApiFoods([]);
     setSelectedApiFood(null);
 
     try {
-      const response = await fetch(
-        `/api/foods?name=${encodeURIComponent(query)}`
-      );
+      const items = await fetchFoodResults(query);
 
-      const result = await response.json();
+      if (foodNameRef.current.trim() !== query) return;
 
-      if (!response.ok || result?.success === false) {
-        throw new Error(
-          result?.message || '검색 요청에 실패했습니다.'
-        );
-      }
+      setApiFoods(items);
 
-      const items = extractApiItems(result);
-
-      const validItems = items.filter(
-        (item: ApiFood) =>
-          item.FOOD_NM_KR && readNumber(item.AMT_NUM1) !== undefined
-      );
-
-      setApiFoods(sortApiFoods(validItems, query));
-
-      if (validItems.length === 0) {
+      if (items.length === 0) {
         setSearchError('검색된 음식이 없습니다.');
       }
     } catch (error) {
       console.error(error);
       setApiFoods([]);
+
       setSearchError(
         error instanceof Error
           ? error.message
@@ -687,6 +797,7 @@ function App() {
     setEditSearchError('');
   };
 
+  // 수정 화면에서도 같은 캐시 사용
   const searchEditFoodApi = async () => {
     const query = editFood.trim();
 
@@ -696,40 +807,22 @@ function App() {
       return;
     }
 
-    if (isEditSearching) return;
-
     setIsEditSearching(true);
     setEditSearchError('');
     setSelectedEditApiFood(null);
 
     try {
-      const response = await fetch(
-        `/api/foods?name=${encodeURIComponent(query)}`
-      );
+      const items = await fetchFoodResults(query);
 
-      const result = await response.json();
+      setEditApiFoods(items);
 
-      if (!response.ok || result?.success === false) {
-        throw new Error(
-          result?.message || '검색 요청에 실패했습니다.'
-        );
-      }
-
-      const items = extractApiItems(result);
-
-      const validItems = items.filter(
-        (item: ApiFood) =>
-          item.FOOD_NM_KR && readNumber(item.AMT_NUM1) !== undefined
-      );
-
-      setEditApiFoods(sortApiFoods(validItems, query));
-
-      if (validItems.length === 0) {
+      if (items.length === 0) {
         setEditSearchError('검색된 음식이 없습니다.');
       }
     } catch (error) {
       console.error(error);
       setEditApiFoods([]);
+
       setEditSearchError(
         error instanceof Error
           ? error.message
@@ -1096,7 +1189,7 @@ function App() {
           <button
             className="add-meal-button"
             onClick={() => searchFoodApi(food)}
-            disabled={isSearching || !food.trim()}
+            disabled={!food.trim()}
           >
             {isSearching ? '검색 중...' : '🔎 식약처 음식 검색'}
           </button>
@@ -1396,7 +1489,6 @@ function App() {
           </p>
         </section>
 
-        {/* 새로 추가된 스마트 식사 코치 */}
         <section className="card">
           <h2>🤖 MealMate 스마트 식사 코치</h2>
 
