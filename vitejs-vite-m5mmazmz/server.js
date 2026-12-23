@@ -112,7 +112,7 @@ function loadFoods(cacheKey, name) {
   const params = new URLSearchParams({
     serviceKey: process.env.FOOD_API_KEY,
     pageNo: '1',
-    numOfRows: '30',
+    numOfRows: '10',
     type: 'json',
     FOOD_NM_KR: name,
   });
