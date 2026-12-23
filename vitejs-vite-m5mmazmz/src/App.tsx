@@ -56,6 +56,13 @@ type DayStats = {
   nutrition: Required<Nutrition>;
 };
 
+type FoodGroup =
+  | '곡류'
+  | '단백질'
+  | '채소'
+  | '과일'
+  | '유제품';
+
 const mealTypes: MealType[] = ['아침', '점심', '저녁', '간식'];
 const filters: MealFilter[] = ['전체', ...mealTypes];
 const weekDays = ['일', '월', '화', '수', '목', '금', '토'];
@@ -84,6 +91,108 @@ const foodDatabase: Record<string, number> = {
   요거트: 120,
   우유: 130,
 };
+
+const foodGroupKeywords: Record<FoodGroup, string[]> = {
+  곡류: [
+    '밥', '쌀', '빵', '면', '국수', '라면', '떡',
+    '김밥', '비빔밥', '볶음밥', '샌드위치', '피자',
+    '파스타', '시리얼', '죽', '오트밀'
+  ],
+  단백질: [
+    '고기', '소고기', '돼지고기', '닭', '생선',
+    '참치', '계란', '달걀', '두부', '콩',
+    '치킨', '돈가스', '불고기', '제육', '햄',
+    '새우', '오징어', '연어', '고등어'
+  ],
+  채소: [
+    '채소', '나물', '김치', '시금치', '상추',
+    '샐러드', '브로콜리', '당근', '양파',
+    '버섯', '오이', '배추', '파', '양배추',
+    '콩나물', '무', '호박', '가지'
+  ],
+  과일: [
+    '사과', '바나나', '딸기', '포도', '귤',
+    '오렌지', '수박', '복숭아', '과일', '배',
+    '키위', '망고', '블루베리', '토마토'
+  ],
+  유제품: [
+    '우유', '요거트', '요구르트', '치즈',
+    '유제품', '아이스크림'
+  ],
+};
+
+const foodGroupSuggestions: Record<FoodGroup, string> = {
+  곡류: '밥, 빵, 국수 등 곡류를 곁들여 보세요.',
+  단백질: '달걀, 두부, 생선 등의 음식을 고려해 보세요.',
+  채소: '나물이나 샐러드 등 채소 반찬을 추가해 보세요.',
+  과일: '사과나 바나나 같은 과일을 곁들여 보세요.',
+  유제품: '우유나 요거트 등을 선택해 볼 수 있어요.',
+};
+
+function analyzeFoodGroups(meals: Meal[]): FoodGroup[] {
+  const found = new Set<FoodGroup>();
+
+  meals.forEach((meal) => {
+    const name = meal.food.replace(/\s+/g, '').toLowerCase();
+
+    (
+      Object.entries(foodGroupKeywords) as [
+        FoodGroup,
+        string[]
+      ][]
+    ).forEach(([group, keywords]) => {
+      if (
+        keywords.some((keyword) =>
+          name.includes(keyword.replace(/\s+/g, '').toLowerCase())
+        )
+      ) {
+        found.add(group);
+      }
+    });
+  });
+
+  return Array.from(found);
+}
+
+function getCoachFeedback(groups: FoodGroup[], meals: Meal[]) {
+  const allGroups: FoodGroup[] = [
+    '곡류',
+    '단백질',
+    '채소',
+    '과일',
+    '유제품',
+  ];
+
+  if (meals.length === 0) {
+    return {
+      title: '아직 식사 기록이 없어요.',
+      message: '음식을 기록하면 식품군을 분석해 드릴게요.',
+      suggestion: '먼저 오늘 먹은 음식을 기록해 보세요.',
+      missing: allGroups,
+    };
+  }
+
+  const missing = allGroups.filter(
+    (group) => !groups.includes(group)
+  );
+
+  if (missing.length === 0) {
+    return {
+      title: '다양한 식품군이 기록되어 있어요!',
+      message: '오늘 기록에서 5가지 식품군이 모두 확인됩니다.',
+      suggestion:
+        '다양한 음식을 즐기고 균형 잡힌 식사 습관을 이어가 보세요.',
+      missing: [],
+    };
+  }
+
+  return {
+    title: '다음 식사에서 다양성을 더해 보세요.',
+    message: `오늘 기록에서는 ${missing.join(', ')} 식품군이 확인되지 않았어요.`,
+    suggestion: foodGroupSuggestions[missing[0]],
+    missing,
+  };
+}
 
 function formatDate(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(
@@ -368,12 +477,13 @@ function App() {
           manualCalories.trim() === '' ? undefined : Number(manualCalories),
         protein:
           manualProtein.trim() === '' ? undefined : Number(manualProtein),
-        carbs: manualCarbs.trim() === '' ? undefined : Number(manualCarbs),
-        fat: manualFat.trim() === '' ? undefined : Number(manualFat),
+        carbs:
+          manualCarbs.trim() === '' ? undefined : Number(manualCarbs),
+        fat:
+          manualFat.trim() === '' ? undefined : Number(manualFat),
       }
     : undefined;
 
-  // 식약처 음식 검색: 버튼 또는 Enter를 눌렀을 때만 실행
   const searchFoodApi = async (name: string) => {
     const query = name.trim();
 
@@ -428,7 +538,6 @@ function App() {
     }
   };
 
-  // 직접 등록한 음식은 날짜와 관계없이 브라우저에 저장
   useEffect(() => {
     try {
       localStorage.setItem(
@@ -469,7 +578,6 @@ function App() {
     setSearchText('');
   }, [selectedDate, loadedDate]);
 
-  // 날짜별 기록 저장
   useEffect(() => {
     if (loadedDate !== selectedDate) return;
 
@@ -750,6 +858,8 @@ function App() {
   );
 
   const dailyNutrition = getNutritionTotal(meals);
+  const foodGroups = analyzeFoodGroups(meals);
+  const coachFeedback = getCoachFeedback(foodGroups, meals);
   const isToday = selectedDate === today;
 
   const [calendarYear, calendarMonthNumber] = [
@@ -787,7 +897,9 @@ function App() {
     const data = loadSavedData(date);
 
     return (
-      data.meals.length > 0 || data.waterLiters > 0 || data.legacyWaterCups > 0
+      data.meals.length > 0 ||
+      data.waterLiters > 0 ||
+      data.legacyWaterCups > 0
     );
   };
 
@@ -1281,6 +1393,62 @@ function App() {
           <p className="calorie-note">
             식약처 영양정보가 저장된 음식의 합계입니다. 영양정보가 없는 음식은
             합계에서 제외됩니다.
+          </p>
+        </section>
+
+        {/* 새로 추가된 스마트 식사 코치 */}
+        <section className="card">
+          <h2>🤖 MealMate 스마트 식사 코치</h2>
+
+          <p className="chart-description">
+            오늘 기록한 음식의 이름을 바탕으로 식품군을 분석해요.
+          </p>
+
+          <div className="coach-status">
+            <h3>{coachFeedback.title}</h3>
+            <p>{coachFeedback.message}</p>
+          </div>
+
+          <h3 className="chart-subtitle">🍽️ 식품군 기록 현황</h3>
+
+          <div className="nutrition-grid">
+            {(
+              ['곡류', '단백질', '채소', '과일', '유제품'] as FoodGroup[]
+            ).map((group) => {
+              const included = foodGroups.includes(group);
+
+              return (
+                <div key={group}>
+                  <strong>{included ? '✓' : '—'}</strong>
+                  <span>{group}</span>
+                  <small>{included ? '기록 확인' : '기록 없음'}</small>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="nutrition-preview">
+            <h3>💡 다음 식사 제안</h3>
+            <p>{coachFeedback.suggestion}</p>
+          </div>
+
+          {coachFeedback.missing.length > 0 && meals.length > 0 && (
+            <div className="nutrition-preview">
+              <h3>🥗 참고할 만한 음식</h3>
+
+              {coachFeedback.missing.map((group) => (
+                <p key={group}>
+                  <strong>{group}</strong>: {foodGroupSuggestions[group]}
+                </p>
+              ))}
+            </div>
+          )}
+
+          <p className="calorie-note">
+            이 기능은 음식 이름에 포함된 단어를 바탕으로 식품군을 추정합니다.
+            실제 재료와 조리법에 따라 분류가 달라질 수 있습니다.
+            기록되지 않은 식품군이 실제로 섭취되지 않았다는 뜻은 아닙니다.
+            건강 상태나 영양 결핍을 진단하는 기능은 아닙니다.
           </p>
         </section>
 
