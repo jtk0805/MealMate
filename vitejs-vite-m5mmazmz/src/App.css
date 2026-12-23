@@ -1,0 +1,889 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: #f4f8f3;
+  color: #26352a;
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+  color: #26352a;
+}
+
+input,
+select {
+  color: #26352a;
+  background: #fff;
+}
+
+input::placeholder {
+  color: #89958c;
+  opacity: 1;
+}
+
+.app {
+  min-height: 100vh;
+  color: #26352a;
+}
+
+.header {
+  background: white;
+  padding: 32px 20px;
+  text-align: center;
+  border-bottom: 1px solid #e3ebe4;
+}
+
+.header h1 {
+  margin: 0;
+  font-size: 34px;
+  color: #2f6b3d;
+}
+
+.header p {
+  margin: 8px 0 0;
+  color: #596b5e;
+}
+
+.container {
+  width: min(760px, calc(100% - 32px));
+  margin: 28px auto;
+}
+
+.card {
+  background: white;
+  color: #26352a;
+  border-radius: 20px;
+  padding: 24px;
+  margin-bottom: 20px;
+  box-shadow: 0 8px 24px rgba(45, 80, 52, 0.08);
+}
+
+.card h2 {
+  color: #26352a;
+  margin-top: 0;
+  margin-bottom: 18px;
+  font-size: 21px;
+}
+
+.date-control {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.date-control input {
+  padding: 12px;
+  border: 1px solid #d7e2d9;
+  border-radius: 12px;
+  background: white;
+}
+
+.date-control button {
+  padding: 12px 16px;
+  border: none;
+  border-radius: 12px;
+  background: #5d9d68;
+  color: white;
+  font-weight: 700;
+}
+
+.date-description {
+  color: #596b5e;
+  font-size: 13px;
+  margin-bottom: 0;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+}
+
+.summary-item {
+  background: #f0f7f0;
+  border-radius: 14px;
+  padding: 16px 8px;
+  text-align: center;
+}
+
+.summary-item strong {
+  display: block;
+  font-size: 25px;
+  color: #438451;
+  margin-bottom: 7px;
+}
+
+.summary-item span {
+  font-size: 13px;
+  color: #526357;
+}
+
+.input-group {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 10px;
+}
+
+.input-group select,
+.input-group input {
+  min-width: 0;
+  border: 1px solid #d7e2d9;
+  border-radius: 12px;
+  padding: 12px;
+  outline: none;
+  background: white;
+}
+
+.input-group input:focus,
+.input-group select:focus {
+  border-color: #67a875;
+}
+
+.add-meal-button {
+  width: 100%;
+  margin-top: 12px;
+  padding: 13px 16px;
+  background: #5d9d68;
+  color: white !important;
+  border: none;
+  border-radius: 12px;
+  font-weight: 700;
+}
+
+.add-meal-button:hover {
+  background: #4e8959;
+}
+
+.add-meal-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* 음식 섭취량 입력 */
+
+.calorie-helper {
+  margin-top: 14px;
+  padding: 16px;
+  background: #f4f9f4;
+  border-radius: 12px;
+  color: #26352a;
+}
+
+.calorie-helper label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 600;
+  color: #26352a;
+}
+
+.calorie-helper input {
+  width: 100%;
+  padding: 11px;
+  border: 1px solid #d7e2d9;
+  border-radius: 8px;
+  background: white;
+}
+
+.calorie-helper input:focus {
+  outline: none;
+  border-color: #67a875;
+}
+
+.amount-quick-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.amount-quick-buttons button {
+  flex: 1;
+  min-width: 65px;
+  padding: 9px 12px;
+  border: 1px solid #d7e2d9;
+  border-radius: 20px;
+  background: white;
+  color: #405347;
+  font-weight: 600;
+}
+
+.amount-quick-buttons button:hover {
+  background: #e4f2e7;
+  border-color: #5d9d68;
+}
+
+.nutrition-preview {
+  margin-top: 16px;
+}
+
+.nutrition-preview h3 {
+  color: #367344;
+  font-size: 16px;
+  margin: 0 0 10px;
+}
+
+.nutrition-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.nutrition-grid > div {
+  background: #f0f7f0;
+  border-radius: 12px;
+  padding: 14px 6px;
+  text-align: center;
+  min-width: 0;
+}
+
+.nutrition-grid strong {
+  display: block;
+  color: #367344;
+  font-size: 19px;
+  overflow-wrap: anywhere;
+}
+
+.nutrition-grid span {
+  display: block;
+  margin-top: 6px;
+  color: #596b5e;
+  font-size: 12px;
+}
+
+.calorie-result {
+  margin: 12px 0 0;
+  color: #367344;
+  line-height: 1.7;
+}
+
+.calorie-unknown {
+  margin: 12px 0 0;
+  color: #596b5e;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.calorie-note {
+  color: #596b5e;
+  font-size: 12px;
+  line-height: 1.5;
+  margin-top: 12px;
+}
+
+/* 물 섭취량 */
+
+.water-box {
+  text-align: center;
+  padding: 10px;
+}
+
+.water-count {
+  font-size: 24px;
+  font-weight: 700;
+  color: #2875a8;
+  margin-bottom: 18px;
+}
+
+.water-box label {
+  display: block;
+  margin-bottom: 8px;
+  color: #405347;
+  font-weight: 600;
+}
+
+.water-box input {
+  display: block;
+  width: 100%;
+  max-width: 300px;
+  margin: 0 auto;
+  padding: 13px;
+  border: 1px solid #c9dce8;
+  border-radius: 12px;
+  background: white;
+  text-align: center;
+  font-size: 18px;
+}
+
+.water-box input:focus {
+  outline: none;
+  border-color: #68a9d5;
+  box-shadow: 0 0 0 3px rgba(104, 169, 213, 0.12);
+}
+
+.water-buttons {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.water-buttons button {
+  padding: 12px 18px;
+  border: none;
+  border-radius: 12px;
+}
+
+.water-add {
+  background: #dceefa;
+  color: #205b87;
+  font-weight: 700;
+}
+
+.water-add:hover {
+  background: #c9e4f5;
+}
+
+.water-remove {
+  background: #eee;
+  color: #444;
+}
+
+.water-remove:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.water-box p {
+  color: #596b5e;
+  font-size: 14px;
+  margin-top: 16px;
+}
+
+/* 주간 통계 */
+
+.chart-description {
+  color: #596b5e;
+  font-size: 14px;
+}
+
+.chart-subtitle,
+.nutrient-stat h3 {
+  margin: 22px 0 10px;
+  color: #367344;
+  font-size: 15px;
+}
+
+.weekly-chart {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.weekly-column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.weekly-column strong {
+  font-size: 12px;
+  color: #367344;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.bar-area {
+  width: 100%;
+  height: 130px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: #f0f5f0;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.bar {
+  width: 65%;
+  min-height: 0;
+  background: #6eae79;
+  border-radius: 8px 8px 0 0;
+  transition: height 0.3s ease;
+}
+
+.weekly-column span {
+  font-size: 12px;
+  color: #526357;
+}
+
+.weekly-column small {
+  font-size: 11px;
+  color: #286b9c;
+}
+
+.nutrient-stat {
+  margin-top: 22px;
+}
+
+.nutrient-stat h3 {
+  margin-top: 0;
+}
+
+.nutrient-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.nutrient-day {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.nutrient-track {
+  width: 100%;
+  height: 76px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: #f0f5f0;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.nutrient-track div {
+  width: 62%;
+  background: #83adcf;
+  border-radius: 6px 6px 0 0;
+}
+
+.nutrient-day strong {
+  font-size: 11px;
+  color: #526357;
+}
+
+.nutrient-day span {
+  font-size: 11px;
+  color: #526357;
+}
+
+.water-chart .water-bar {
+  width: 65%;
+  background: #68a9d5;
+  border-radius: 8px 8px 0 0;
+  transition: height 0.3s ease;
+}
+
+/* 달력 */
+
+.calendar-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.calendar-heading strong {
+  font-size: 17px;
+}
+
+.calendar-heading button {
+  width: 36px;
+  height: 36px;
+  border: 1px solid #d7e2d9;
+  border-radius: 10px;
+  background: #f7faf7;
+  font-size: 24px;
+  line-height: 1;
+}
+
+.calendar-heading button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.calendar-weekday {
+  text-align: center;
+  padding: 8px 0;
+  color: #66766a;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.calendar-day {
+  position: relative;
+  min-width: 0;
+  min-height: 46px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: #f7faf7;
+  color: #26352a;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.calendar-day:hover:not(:disabled) {
+  border-color: #8fbd97;
+}
+
+.calendar-day.selected {
+  background: #5d9d68;
+  color: white;
+  font-weight: 700;
+}
+
+.calendar-day:disabled {
+  opacity: 0.25;
+  cursor: not-allowed;
+}
+
+.calendar-day.blank {
+  background: transparent;
+}
+
+.calendar-day i,
+.calendar-legend i {
+  display: block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #5d9d68;
+}
+
+.calendar-day.selected i {
+  background: white;
+}
+
+.calendar-legend {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #66766a;
+  font-size: 12px;
+  margin: 14px 0 0;
+}
+
+.calendar-legend i {
+  flex: 0 0 5px;
+}
+
+/* 음식 목록 */
+
+.empty {
+  margin: 0;
+  color: #596b5e;
+  text-align: center;
+  padding: 20px 0;
+}
+
+.meal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.meal-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  background: #f7faf7;
+  border: 1px solid #e4ece5;
+  border-radius: 14px;
+  padding: 14px 16px;
+}
+
+.meal-item strong {
+  margin-left: 10px;
+  overflow-wrap: anywhere;
+  color: #26352a;
+}
+
+.meal-type {
+  display: inline-block;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: #e4f2e7;
+  color: #2f6b3d;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.meal-info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+
+.meal-calories {
+  display: block;
+  margin-top: 5px;
+  color: #526357;
+  font-size: 12px;
+}
+
+.meal-nutrition {
+  display: block;
+  margin-top: 5px;
+  color: #66736a;
+  width: 100%;
+}
+
+.meal-actions,
+.edit-actions {
+  display: flex;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.edit-button,
+.save-button,
+.cancel-button {
+  border: none;
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-weight: 600;
+}
+
+.edit-button,
+.save-button {
+  background: #e4f2e7;
+  color: #2f6b3d;
+}
+
+.cancel-button {
+  background: #eee;
+  color: #444;
+}
+
+.delete-button {
+  flex-shrink: 0;
+  border: none;
+  background: #fff0f0;
+  color: #b33e3e;
+  border-radius: 10px;
+  padding: 7px 10px;
+}
+
+/* 음식 수정 */
+
+.meal-edit-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.meal-edit-form input,
+.meal-edit-form select {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #d7e2d9;
+  border-radius: 10px;
+  background: white;
+}
+
+.meal-edit-form input {
+  flex: 1;
+}
+
+.edit-serving-label {
+  width: 100%;
+  color: #26352a;
+  font-weight: 600;
+}
+
+.edit-serving-label input {
+  display: block;
+  width: 100%;
+  margin-top: 7px;
+}
+
+/* 검색 및 필터 */
+
+.filter-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.filter-button {
+  padding: 9px 16px;
+  border: 1px solid #d7e2d9;
+  border-radius: 20px;
+  background: white;
+  color: #405347;
+  font-weight: 600;
+}
+
+.filter-button.active {
+  background: #5d9d68;
+  border-color: #5d9d68;
+  color: white !important;
+}
+
+.filter-button:hover {
+  border-color: #5d9d68;
+}
+
+.search-input {
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid #d7e2d9;
+  border-radius: 12px;
+  outline: none;
+  margin-bottom: 16px;
+  background: white;
+}
+
+.search-input:focus {
+  border-color: #67a875;
+  box-shadow: 0 0 0 3px rgba(103, 168, 117, 0.12);
+}
+
+/* API 검색 결과 */
+
+.api-food-results {
+  margin-top: 18px;
+  padding: 15px;
+  background: #f4f9f4;
+  border-radius: 12px;
+  color: #26352a;
+}
+
+.api-food-results h3 {
+  color: #2f6b3d;
+  margin-top: 0;
+}
+
+.api-food-results button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin-bottom: 8px;
+  padding: 12px;
+  border: 1px solid #d7e2d9;
+  border-radius: 12px;
+  background: white;
+  color: #26352a;
+  line-height: 1.7;
+}
+
+.api-food-results button.active {
+  background: #e4f2e7;
+  border-color: #5d9d68;
+  color: #245b31;
+}
+
+.api-food-results button strong {
+  color: #26352a;
+}
+
+.api-food-results button small {
+  color: #526357;
+}
+
+/* 건강 팁 및 하단 */
+
+.tip-card {
+  background: #eef7ef;
+}
+
+.tip-card h2 {
+  color: #26352a;
+}
+
+.tip-card p {
+  line-height: 1.7;
+  margin: 0;
+  color: #435448;
+}
+
+.footer {
+  text-align: center;
+  color: #596b5e;
+  font-size: 13px;
+  padding: 8px 20px 28px;
+}
+
+/* 모바일 화면 */
+
+@media (max-width: 600px) {
+  .input-group {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 500px) {
+  .summary-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .nutrition-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .weekly-chart {
+    gap: 5px;
+  }
+
+  .bar-area {
+    height: 100px;
+  }
+
+  .card {
+    padding: 18px;
+  }
+
+  .meal-item {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .calendar-day {
+    min-height: 40px;
+  }
+
+  .nutrient-days {
+    gap: 5px;
+  }
+
+  .nutrient-track {
+    height: 62px;
+  }
+
+  .nutrient-day strong,
+  .nutrient-day span {
+    font-size: 10px;
+  }
+
+  .amount-quick-buttons button {
+    min-width: 58px;
+    padding: 9px 8px;
+  }
+
+  .water-buttons button {
+    padding: 10px 13px;
+  }
+}

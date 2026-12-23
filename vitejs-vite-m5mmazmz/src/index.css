@@ -1,0 +1,52 @@
+.nutrition-preview {
+  margin-top: 18px;
+  padding: 16px;
+  background: #f0f7f1;
+  border-radius: 12px;
+}
+
+.nutrition-preview h3 {
+  margin: 0 0 14px;
+  font-size: 16px;
+}
+
+.nutrition-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.nutrition-grid > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 14px 6px;
+  background: #f0f7f1;
+  border-radius: 10px;
+  text-align: center;
+}
+
+.nutrition-grid strong {
+  font-size: 19px;
+  color: #28633c;
+}
+
+.nutrition-grid span {
+  font-size: 12px;
+  color: #66736a;
+}
+
+.meal-nutrition {
+  display: block;
+  margin-top: 5px;
+  color: #66736a;
+}
+
+@media (max-width: 480px) {
+  .nutrition-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
