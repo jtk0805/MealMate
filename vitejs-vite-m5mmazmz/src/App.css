@@ -887,3 +887,33 @@ input::placeholder {
     padding: 10px 13px;
   }
 }
+
+.coach-status {
+  background: #f0f8f1;
+  border: 1px solid #d5ead8;
+  border-radius: 12px;
+  padding: 18px;
+  margin: 16px 0;
+}
+
+.coach-status h3 {
+  color: #286b3b;
+  margin: 0 0 10px;
+}
+
+.coach-status p {
+  line-height: 1.7;
+  margin: 0;
+}
+
+.coach-status + .chart-subtitle {
+  margin-top: 22px;
+}
+
+.coach-status ~ .nutrition-preview {
+  margin-top: 16px;
+}
+
+.coach-status ~ .nutrition-preview p {
+  line-height: 1.7;
+}
