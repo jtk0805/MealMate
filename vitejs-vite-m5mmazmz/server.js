@@ -39,8 +39,12 @@ async function searchAPI(params) {
   const url = `${API_URL}?${params.toString()}`;
 
   const response = await fetch(url, {
-    signal: AbortSignal.timeout(30000),
+    signal: AbortSignal.timeout(20000),
   });
+
+  if (!response.ok) {
+    throw new Error(`HTTP 오류 ${response.status}`);
+  }
 
   const text = await response.text();
 
@@ -52,10 +56,6 @@ async function searchAPI(params) {
     throw new Error(
       'API 응답이 JSON 형식이 아닙니다: ' + text.slice(0, 300)
     );
-  }
-
-  if (!response.ok) {
-    throw new Error(`HTTP 오류 ${response.status}`);
   }
 
   if (data?.header?.resultCode !== '00') {
@@ -105,6 +105,10 @@ app.get('/api/foods', async (req, res) => {
     const cached = searchCache.get(cacheKey);
 
     if (cached && cached.expiresAt > Date.now()) {
+      // 최근 사용한 캐시를 뒤로 이동
+      searchCache.delete(cacheKey);
+      searchCache.set(cacheKey, cached);
+
       return res.json({
         ...cached.data,
         cached: true,
@@ -119,108 +123,50 @@ app.get('/api/foods', async (req, res) => {
     let request = pendingRequests.get(cacheKey);
 
     if (!request) {
-      const commonParams = {
+      const params = new URLSearchParams({
         serviceKey: process.env.FOOD_API_KEY,
         pageNo: '1',
         numOfRows: '30',
         type: 'json',
-      };
-
-      const foodParams = new URLSearchParams({
-        ...commonParams,
         FOOD_NM_KR: name,
       });
 
-      const makerParams = new URLSearchParams({
-        ...commonParams,
-        MAKER_NM: name,
-      });
+      request = searchAPI(params)
+        .then((items) => {
+          const result = {
+            success: true,
+            totalCount: items.length,
+            items,
+          };
 
-      // 두 검색을 독립적으로 실행
-      request = (async () => {
-        const results = await Promise.allSettled([
-          searchAPI(foodParams),
-          searchAPI(makerParams),
-        ]);
-
-        const foodResult = results[0];
-        const makerResult = results[1];
-
-        const foodItems =
-          foodResult.status === 'fulfilled'
-            ? foodResult.value
-            : [];
-
-        const makerItems =
-          makerResult.status === 'fulfilled'
-            ? makerResult.value
-            : [];
-
-        // 두 검색 모두 실패한 경우
-        if (
-          foodResult.status === 'rejected' &&
-          makerResult.status === 'rejected'
-        ) {
-          console.error('음식명 검색 실패:', foodResult.reason);
-          console.error('제조사명 검색 실패:', makerResult.reason);
-
-          throw new Error(
-            '식약처 API 검색에 실패했습니다. 잠시 후 다시 시도해 주세요.'
-          );
-        }
-
-        // 검색 결과 중복 제거
-        const uniqueItems = [
-          ...new Map(
-            [...foodItems, ...makerItems].map((item) => [
-              item.FOOD_CD || item.FOOD_NM_KR,
-              item,
-            ])
-          ).values(),
-        ];
-
-        const result = {
-          success: true,
-          totalCount: uniqueItems.length,
-          items: uniqueItems,
-          partial:
-            foodResult.status === 'rejected' ||
-            makerResult.status === 'rejected',
-        };
-
-        // 양쪽 검색이 모두 성공한 경우에만 5분 캐싱
-        if (!result.partial) {
           saveCache(cacheKey, result);
-        }
 
-        if (result.partial) {
-          console.warn(
-            `"${name}" 검색: 한쪽 API 요청이 실패하여 일부 결과만 반환합니다.`
-          );
-        }
-
-        return result;
-      })().finally(() => {
-        pendingRequests.delete(cacheKey);
-      });
+          return result;
+        })
+        .finally(() => {
+          pendingRequests.delete(cacheKey);
+        });
 
       pendingRequests.set(cacheKey, request);
     }
 
     const result = await request;
 
-    res.json({
-      ...result,
-      cached: false,
-    });
-
+    if (!res.headersSent) {
+      res.json({
+        ...result,
+        cached: false,
+      });
+    }
   } catch (error) {
     console.error('음식 검색 오류:', error.message);
 
-    res.status(500).json({
-      success: false,
-      message: error.message,
-    });
+    if (!res.headersSent) {
+      res.status(500).json({
+        success: false,
+        message: error.message,
+      });
+    }
   }
 });
 
